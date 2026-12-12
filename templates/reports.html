@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Security Reports{% endblock %}
+{% block eyebrow %}COMPLIANCE &amp; EXPORT CENTER{% endblock %}
+{% block page_heading %}Downloadable Security Reports{% endblock %}
+{% block page_subtitle %}Generate CSV and PDF reports directly from persisted scan findings, startup audits, and alerts.{% endblock %}
+
+{% block content %}
+<section class="grid two-col">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Latest Endpoint Scan Report</h2>
+        <span class="card-subtitle">Includes scan summary, detection findings, risk scores, explanations, recommendations, and startup entries</span>
+      </div>
+      <span class="badge badge-info">CSV &amp; PDF</span>
+    </div>
+    {% if scans %}
+      <p style="font-size:13px;color:var(--text-soft);margin:0 0 14px;">
+        Latest Scan: <strong>#{{ scans[0].id }}</strong> ({{ scans[0].scanned_at_display }}) &mdash; {{ scans[0].total_processes }} processes, {{ scans[0].suspicious_count }} suspicious indicator(s).
+      </p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <a class="btn btn-primary btn-sm" href="{{ url_for('api.download_latest_scan_csv') }}">Download Latest CSV Report</a>
+        <a class="btn btn-secondary btn-sm" href="{{ url_for('api.download_latest_scan_pdf') }}">Download Latest PDF Report</a>
+      </div>
+    {% else %}
+      <div class="empty-state">Run a detection scan first to generate a detailed scan report.</div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Audit &amp; Alert Exports</h2>
+        <span class="card-subtitle">Download complete historical scan summaries and stored security alerts</span>
+      </div>
+      <span class="badge badge-low">CSV</span>
+    </div>
+    <p style="font-size:13px;color:var(--text-soft);margin:0 0 14px;">
+      Available records: <strong>{{ scans|length }}</strong> scan(s) &middot; <strong>{{ alerts_count }}</strong> alert(s).
+    </p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('api.report') }}">Download Scan History CSV</a>
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('api.download_alerts_csv') }}">Download Security Alerts CSV</a>
+    </div>
+  </div>
+</section>
+
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Per-Scan Report Archive</h2>
+      <span class="card-subtitle">Download reports for any specific scan in history</span>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Scan ID</th>
+          <th>Scanned At</th>
+          <th>Processes</th>
+          <th>Suspicious</th>
+          <th>Status</th>
+          <th>Downloads</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% if scans %}
+          {% for s in scans %}
+            <tr>
+              <td class="mono">#{{ s.id }}</td>
+              <td>{{ s.scanned_at_display }}</td>
+              <td>{{ s.total_processes }}</td>
+              <td>{{ s.suspicious_count }}</td>
+              <td>{{ s.status }}</td>
+              <td>
+                <a class="btn btn-secondary btn-sm" href="{{ url_for('api.download_scan_csv', scan_id=s.id) }}">CSV Report</a>
+                <a class="btn btn-secondary btn-sm" href="{{ url_for('api.download_scan_pdf', scan_id=s.id) }}">PDF Report</a>
+              </td>
+            </tr>
+          {% endfor %}
+        {% else %}
+          <tr><td colspan="6"><div class="empty-state">No scan reports available yet.</div></td></tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

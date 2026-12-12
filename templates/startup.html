@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}Startup Monitor{% endblock %}
+{% block eyebrow %}READ-ONLY PERSISTENCE INSPECTION{% endblock %}
+{% block page_heading %}Windows Startup Entry Monitor{% endblock %}
+{% block page_subtitle %}Safely inspects Windows Run/RunOnce registry keys and Startup folders without modifying any system entries.{% endblock %}
+
+{% block content %}
+<div id="startupWarningsBox" class="defensive-banner" style="display:none;"></div>
+
+<div class="card" style="margin-bottom:18px;">
+  <div class="toolbar">
+    <div class="toolbar-group">
+      <input type="text" class="input input-search" id="startupSearchInput" placeholder="Search startup entry name, command, or location...">
+      <select class="select" id="startupRiskFilter">
+        <option value="ALL">All Risk Levels</option>
+        <option value="High">High Risk</option>
+        <option value="Medium">Medium Risk</option>
+        <option value="Low">Low Risk</option>
+      </select>
+    </div>
+    <div class="toolbar-group">
+      <button type="button" class="btn btn-secondary btn-sm" id="refreshStartupBtn">Refresh Live Startup Keys</button>
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Startup Item</th>
+          <th>Scope</th>
+          <th>Registry / Folder Location</th>
+          <th>Executable / Command</th>
+          <th>Risk Level</th>
+          <th>Detection Reason</th>
+        </tr>
+      </thead>
+      <tbody id="startupTableBody">
+        <tr>
+          <td colspan="6"><div class="loading-state"><span class="spinner"></span> Inspecting Windows startup entries...</div></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if stored_startup_entries %}
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Last Saved Scan Snapshot (Scan #{{ latest_scan.id }})</h2>
+      <span class="card-subtitle">Mark startup items as reviewed for audit tracking</span>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Item Name</th>
+          <th>Scope</th>
+          <th>Risk</th>
+          <th>Review Status</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in stored_startup_entries %}
+        <tr>
+          <td><strong>{{ s.name }}</strong><div class="mono" style="font-size:11px;color:var(--muted);">{{ s.command[:80] }}{% if s.command|length > 80 %}...{% endif %}</div></td>
+          <td>{{ s.scope }}</td>
+          <td><span class="badge badge-{{ s.risk_level|lower }}">{{ s.risk_level }} ({{ s.risk_score }})</span></td>
+          <td id="startupReviewStatus-{{ s.id }}">
+            {% if s.reviewed %}
+              <span class="badge badge-low">Reviewed</span>
+            {% else %}
+              <span class="badge badge-muted">Pending Review</span>
+            {% endif %}
+          </td>
+          <td>
+            <button type="button" class="btn btn-secondary btn-sm" data-review-startup="{{ s.id }}" data-reviewed="{{ 'true' if s.reviewed else 'false' }}">
+              {{ 'Mark Unreviewed' if s.reviewed else 'Mark Reviewed' }}
+            </button>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/monitoring.js') }}"></script>
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  document.querySelectorAll("[data-review-startup]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const id = btn.getAttribute("data-review-startup");
+      const current = btn.getAttribute("data-reviewed") === "true";
+      try {
+        const res = await KeyGuard.apiFetch(`/api/startup/${id}/review`, {
+          method: "POST",
+          body: JSON.stringify({ reviewed: !current }),
+        });
+        const reviewed = res.entry.reviewed;
+        btn.setAttribute("data-reviewed", reviewed ? "true" : "false");
+        btn.textContent = reviewed ? "Mark Unreviewed" : "Mark Reviewed";
+        const cell = document.getElementById(`startupReviewStatus-${id}`);
+        if (cell) {
+          cell.innerHTML = reviewed
+            ? `<span class="badge badge-low">Reviewed</span>`
+            : `<span class="badge badge-muted">Pending Review</span>`;
+        }
+        KeyGuard.showToast(`Startup item '${res.entry.name}' updated.`, "success");
+      } catch (err) {
+        KeyGuard.showToast(err.message, "error");
+      }
+    });
+  });
+});
+</script>
+{% endblock %}

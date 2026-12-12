@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Scan History{% endblock %}
+{% block eyebrow %}AUDIT TRAIL / SQLITE PERSISTENCE{% endblock %}
+{% block page_heading %}Endpoint Scan History{% endblock %}
+{% block page_subtitle %}Review historical endpoint scans, process totals, risk counts, and download per-scan reports.{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Recorded Scans ({{ scans|length }})</h2>
+      <span class="card-subtitle">All scan metadata is persisted automatically in SQLite</span>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('api.report') }}">Download History CSV</a>
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Scan ID</th>
+          <th>Date &amp; Time</th>
+          <th>Processes</th>
+          <th>Suspicious</th>
+          <th>High Risk</th>
+          <th>Startup</th>
+          <th>Status</th>
+          <th>Exports &amp; Findings</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% if scans %}
+          {% for s in scans %}
+            <tr>
+              <td class="mono">#{{ s.id }}</td>
+              <td>{{ s.scanned_at_display }}<div style="font-size:11px;color:var(--muted);">Sensitivity: {{ s.sensitivity }} ({{ s.duration_ms }} ms)</div></td>
+              <td>{{ s.total_processes }}</td>
+              <td><span class="badge {{ 'badge-medium' if s.suspicious_count > 0 else 'badge-low' }}">{{ s.suspicious_count }}</span></td>
+              <td><span class="badge {{ 'badge-high' if s.high_risk_count > 0 else 'badge-muted' }}">{{ s.high_risk_count }}</span></td>
+              <td>{{ s.startup_count }}</td>
+              <td><span class="badge {{ 'badge-high' if s.high_risk_count > 0 else ('badge-medium' if s.suspicious_count > 0 else 'badge-low') }}">{{ s.status }}</span></td>
+              <td style="white-space:nowrap;">
+                <a class="btn btn-secondary btn-sm" href="{{ url_for('pages.detections_page', scan_id=s.id) }}">Findings</a>
+                <a class="btn btn-secondary btn-sm" href="{{ url_for('api.download_scan_csv', scan_id=s.id) }}">CSV</a>
+                <a class="btn btn-secondary btn-sm" href="{{ url_for('api.download_scan_pdf', scan_id=s.id) }}">PDF</a>
+              </td>
+            </tr>
+          {% endfor %}
+        {% else %}
+          <tr>
+            <td colspan="8"><div class="empty-state">No scans recorded yet. Run a detection scan to create your first audit record.</div></td>
+          </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

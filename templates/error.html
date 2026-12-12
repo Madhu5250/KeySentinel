@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Error {{ code }}{% endblock %}
+{% block eyebrow %}KEYGUARD CONSOLE / HTTP {{ code }}{% endblock %}
+{% block page_heading %}{{ title }}{% endblock %}
+{% block page_subtitle %}{{ message }}{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="empty-state">
+    <h2 style="margin-top:0;color:var(--text);">HTTP {{ code }} &mdash; {{ title }}</h2>
+    <p>{{ message }}</p>
+    <a class="btn btn-primary btn-sm" href="{{ url_for('pages.index') }}">Return to Dashboard</a>
+  </div>
+</div>
+{% endblock %}

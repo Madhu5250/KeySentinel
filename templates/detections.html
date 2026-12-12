@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}Detection Results{% endblock %}
+{% block eyebrow %}HEURISTIC ENGINE / EXPLAINABLE SCORING{% endblock %}
+{% block page_heading %}Keylogger Detection Engine Results{% endblock %}
+{% block page_subtitle %}Transparent rule-based risk classification: 0-29 Low Risk, 30-59 Medium Risk, 60-100 High Risk.{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom:18px;">
+  <div class="toolbar" style="margin-bottom:0;">
+    <div class="toolbar-group">
+      <form method="get" action="{{ url_for('pages.detections_page') }}" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+        <label for="scanSelect" style="font-size:12px;color:var(--muted);font-weight:700;">Scan Record:</label>
+        <select name="scan_id" id="scanSelect" class="select" onchange="this.form.submit()">
+          {% if not scans %}
+            <option value="">No scans yet</option>
+          {% endif %}
+          {% for s in scans %}
+            <option value="{{ s.id }}" {% if selected_scan and s.id == selected_scan.id %}selected{% endif %}>
+              Scan #{{ s.id }} — {{ s.scanned_at_display }} ({{ s.suspicious_count }} suspicious)
+            </option>
+          {% endfor %}
+        </select>
+      </form>
+      <input type="text" class="input" id="detectionSearchInput" placeholder="Filter findings by name or reason...">
+      <select class="select" id="detectionRiskFilter">
+        <option value="ALL">All Risk Levels</option>
+        <option value="High">High Risk (60-100)</option>
+        <option value="Medium">Medium Risk (30-59)</option>
+        <option value="Low">Low Risk (0-29)</option>
+      </select>
+    </div>
+    <div class="toolbar-group">
+      {% if selected_scan %}
+        <a class="btn btn-secondary btn-sm" href="{{ url_for('api.download_scan_csv', scan_id=selected_scan.id) }}">Export Scan CSV</a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% if not selected_scan %}
+  <div class="card">
+    <div class="empty-state">
+      No scans recorded yet. Click <strong>Run Detection Scan</strong> in the top bar to evaluate running processes.
+    </div>
+  </div>
+{% elif not findings %}
+  <div class="card">
+    <div class="empty-state">
+      &#10003; Scan #{{ selected_scan.id }} completed across {{ selected_scan.total_processes }} processes with no triggered heuristic indicators.
+      <div style="margin-top:6px;font-size:12px;">Remember: clean heuristic results do not guarantee the absence of unknown threats.</div>
+    </div>
+  </div>
+{% else %}
+  <div id="findingsList">
+    {% for f in findings %}
+      <div class="finding-card risk-{{ f.risk_level|lower }}" data-risk="{{ f.risk_level }}" data-search="{{ (f.process_name ~ ' ' ~ f.detection_reason ~ ' ' ~ f.executable_path)|lower }}">
+        <div class="finding-head">
+          <div>
+            <strong style="font-size:15px;">{{ f.process_name }}</strong>
+            <span class="mono" style="color:var(--muted);margin-left:8px;">PID {{ f.pid }}</span>
+            {% if f.in_startup %}
+              <span class="badge badge-info" style="margin-left:6px;">Startup Linked</span>
+            {% endif %}
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="badge badge-{{ f.risk_level|lower }}">{{ f.risk_level }} Risk &middot; Score {{ f.risk_score }}/100</span>
+            <span style="font-size:11px;color:var(--muted);">{{ f.detected_at_display }}</span>
+          </div>
+        </div>
+
+        <div class="detail-grid" style="margin-bottom:10px;">
+          <div class="detail-key">Executable Path</div><div class="mono">{{ f.executable_path }}</div>
+          <div class="detail-key">Username</div><div>{{ f.username }}</div>
+          <div class="detail-key">SHA-256 Hash</div><div class="mono">{{ f.file_hash }}</div>
+        </div>
+
+        <div class="rule-pills">
+          {% for rule in f.matched_rules %}
+            <span class="rule-pill"><strong>+{{ rule.points }}</strong> {{ rule.label }}</span>
+          {% endfor %}
+        </div>
+
+        <p style="margin:8px 0 6px;font-size:12.5px;color:var(--text-soft);">
+          <strong>Why flagged:</strong> {{ f.detection_reason }}
+        </p>
+        <p style="margin:0;font-size:12.5px;color:#93c5fd;">
+          <strong>Recommended action:</strong> {{ f.recommended_action }}
+        </p>
+      </div>
+    {% endfor %}
+  </div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const searchInput = document.getElementById("detectionSearchInput");
+  const riskSelect = document.getElementById("detectionRiskFilter");
+  const list = document.getElementById("findingsList");
+  if (!list) return;
+
+  function filterFindings() {
+    const q = (searchInput ? searchInput.value : "").trim().toLowerCase();
+    const risk = riskSelect ? riskSelect.value : "ALL";
+    list.querySelectorAll(".finding-card").forEach((card) => {
+      const r = card.getAttribute("data-risk");
+      const text = card.getAttribute("data-search") || "";
+      const visible = (risk === "ALL" || r === risk) && (!q || text.includes(q));
+      card.style.display = visible ? "" : "none";
+    });
+  }
+
+  if (searchInput) searchInput.addEventListener("input", filterFindings);
+  if (riskSelect) riskSelect.addEventListener("change", filterFindings);
+});
+</script>
+{% endblock %}

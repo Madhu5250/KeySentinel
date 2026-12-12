@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block eyebrow %}CONSOLE &amp; ENGINE PREFERENCES{% endblock %}
+{% block page_heading %}Application Settings{% endblock %}
+{% block page_subtitle %}Configure scan polling intervals, heuristic detection sensitivity, dashboard preferences, and alert thresholds.{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">KeyGuard Configuration</h2>
+      <span class="card-subtitle">Changes are validated and persisted immediately in SQLite</span>
+    </div>
+    <button type="button" class="btn btn-secondary btn-sm" id="resetDefaultsBtn">Reset to Defaults</button>
+  </div>
+
+  <form id="settingsForm">
+    <div class="setting-row">
+      <div>
+        <div class="setting-name">Detection Sensitivity</div>
+        <div class="setting-desc">Controls how aggressively heuristic rules weight suspicious indicators: <strong>Low (0.8x)</strong> minimizes false positives, <strong>Balanced (1.0x)</strong> is recommended, and <strong>High (1.25x)</strong> elevates borderline metadata anomalies.</div>
+      </div>
+      <div>
+        <select class="select" name="detection_sensitivity" style="width:100%;">
+          <option value="low" {% if settings.get('detection_sensitivity') == 'low' %}selected{% endif %}>Low (0.8x — Fewer false positives)</option>
+          <option value="balanced" {% if settings.get('detection_sensitivity', 'balanced') == 'balanced' %}selected{% endif %}>Balanced (1.0x — Recommended)</option>
+          <option value="high" {% if settings.get('detection_sensitivity') == 'high' %}selected{% endif %}>High (1.25x — Stricter heuristic review)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="setting-row">
+      <div>
+        <div class="setting-name">Dashboard Auto-Refresh</div>
+        <div class="setting-desc">When enabled, the main dashboard periodically polls <code>/api/dashboard</code> in the background to refresh KPIs, charts, and alert counts without reloading the page.</div>
+      </div>
+      <div>
+        <select class="select" name="dashboard_auto_refresh" style="width:100%;">
+          <option value="true" {% if settings.get('dashboard_auto_refresh', 'true') == 'true' %}selected{% endif %}>Enabled</option>
+          <option value="false" {% if settings.get('dashboard_auto_refresh') == 'false' %}selected{% endif %}>Disabled (Manual refresh only)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="setting-row">
+      <div>
+        <div class="setting-name">Scan Refresh Interval</div>
+        <div class="setting-desc">Sets how often the dashboard checks for updated scan telemetry and unacknowledged alerts (in seconds). Choose 0 for manual refresh only.</div>
+      </div>
+      <div>
+        <select class="select" name="scan_refresh_interval" style="width:100%;">
+          {% for sec in ['0', '15', '30', '60', '120'] %}
+            <option value="{{ sec }}" {% if settings.get('scan_refresh_interval', '30') == sec %}selected{% endif %}>
+              {{ 'Manual only (0s)' if sec == '0' else sec ~ ' seconds' }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div class="setting-row">
+      <div>
+        <div class="setting-name">Minimum Alert Severity</div>
+        <div class="setting-desc">Determines the lowest risk severity (Low, Medium, High, or Critical) that creates persistent rows in the Security Alerts table during a scan.</div>
+      </div>
+      <div>
+        <select class="select" name="alert_min_severity" style="width:100%;">
+          {% for sev in ['Low', 'Medium', 'High', 'Critical'] %}
+            <option value="{{ sev }}" {% if settings.get('alert_min_severity', 'Medium') == sev %}selected{% endif %}>{{ sev }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div class="setting-row">
+      <div>
+        <div class="setting-name">Startup Entry Alerting</div>
+        <div class="setting-desc">Automatically creates Security Alerts whenever read-only Windows startup inspection finds entries with Medium or High heuristic risk scores.</div>
+      </div>
+      <div>
+        <select class="select" name="enable_startup_alerts" style="width:100%;">
+          <option value="true" {% if settings.get('enable_startup_alerts', 'true') == 'true' %}selected{% endif %}>Enabled</option>
+          <option value="false" {% if settings.get('enable_startup_alerts') == 'false' %}selected{% endif %}>Disabled</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="setting-row">
+      <div>
+        <div class="setting-name">Show Low-Risk Observations in Detections</div>
+        <div class="setting-desc">Includes Low-Risk (0-29) heuristic clues on the Detection Engine page so you can audit minor anomalies alongside Medium and High findings.</div>
+      </div>
+      <div>
+        <select class="select" name="show_low_risk_in_detections" style="width:100%;">
+          <option value="true" {% if settings.get('show_low_risk_in_detections', 'true') == 'true' %}selected{% endif %}>Show Low-Risk Findings</option>
+          <option value="false" {% if settings.get('show_low_risk_in_detections') == 'false' %}selected{% endif %}>Hide Low-Risk Findings</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="setting-row">
+      <div>
+        <div class="setting-name">History Display Limit</div>
+        <div class="setting-desc">Maximum number of recent scan records displayed on the Scan History page (10 to 1000). Older scans remain stored in SQLite.</div>
+      </div>
+      <div>
+        <input type="number" class="input" name="max_history_rows" min="10" max="1000" value="{{ settings.get('max_history_rows', '100') }}" style="width:100%;">
+      </div>
+    </div>
+
+    <div style="margin-top:20px;display:flex;justify-content:flex-end;gap:10px;">
+      <button type="submit" class="btn btn-primary" id="saveSettingsBtn">Save Settings</button>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const form = document.getElementById("settingsForm");
+  const resetBtn = document.getElementById("resetDefaultsBtn");
+
+  if (form) {
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const formData = new FormData(form);
+      const payload = Object.fromEntries(formData.entries());
+      try {
+        const res = await KeyGuard.apiFetch("/api/settings", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+        KeyGuard.showToast(res.message || "Settings saved.", "success");
+      } catch (err) {
+        KeyGuard.showToast(err.message, "error");
+      }
+    });
+  }
+
+  if (resetBtn) {
+    resetBtn.addEventListener("click", async () => {
+      const ok = await KeyGuard.confirmAction(
+        "Reset Settings to Defaults",
+        "Restore recommended defensive defaults for sensitivity, polling, and alerts?",
+        "Reset Defaults"
+      );
+      if (!ok) return;
+      const defaults = {
+        detection_sensitivity: "balanced",
+        dashboard_auto_refresh: "true",
+        scan_refresh_interval: "30",
+        alert_min_severity: "Medium",
+        enable_startup_alerts: "true",
+        show_low_risk_in_detections: "true",
+        max_history_rows: "100",
+      };
+      try {
+        await KeyGuard.apiFetch("/api/settings", {
+          method: "POST",
+          body: JSON.stringify(defaults),
+        });
+        KeyGuard.showToast("Settings restored to defaults.", "success");
+        window.location.reload();
+      } catch (err) {
+        KeyGuard.showToast(err.message, "error");
+      }
+    });
+  }
+});
+</script>
+{% endblock %}

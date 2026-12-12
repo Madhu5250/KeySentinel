@@ -2,6 +2,7 @@ app_backup.py
 app_old.py
 keyguard.db
 *.db
+instance/
 .env
 venv/
 .venv/

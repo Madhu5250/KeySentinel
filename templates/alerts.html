@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Security Alerts{% endblock %}
+{% block eyebrow %}INCIDENT TRIAGE / ALERT QUEUE{% endblock %}
+{% block page_heading %}Security Alerts Center{% endblock %}
+{% block page_subtitle %}Review and acknowledge critical, high, medium, and low-risk heuristic alerts stored in SQLite.{% endblock %}
+
+{% block content %}
+<section class="grid stats-grid" style="grid-template-columns:repeat(4,minmax(0,1fr));">
+  <div class="card kpi-card">
+    <div class="kpi-top"><span class="kpi-label">Critical (Open)</span></div>
+    <div class="kpi-value c-red">{{ severity_counts.Critical }}</div>
+  </div>
+  <div class="card kpi-card">
+    <div class="kpi-top"><span class="kpi-label">High (Open)</span></div>
+    <div class="kpi-value c-red">{{ severity_counts.High }}</div>
+  </div>
+  <div class="card kpi-card">
+    <div class="kpi-top"><span class="kpi-label">Medium (Open)</span></div>
+    <div class="kpi-value c-orange">{{ severity_counts.Medium }}</div>
+  </div>
+  <div class="card kpi-card">
+    <div class="kpi-top"><span class="kpi-label">Low (Open)</span></div>
+    <div class="kpi-value c-cyan">{{ severity_counts.Low }}</div>
+  </div>
+</section>
+
+<div class="card">
+  <div class="toolbar">
+    <div class="toolbar-group">
+      <select class="select" id="alertSeverityFilter">
+        <option value="ALL">All Severities</option>
+        <option value="Critical">Critical</option>
+        <option value="High">High</option>
+        <option value="Medium">Medium</option>
+        <option value="Low">Low</option>
+      </select>
+      <select class="select" id="alertStatusFilter">
+        <option value="ALL">All Statuses</option>
+        <option value="OPEN">Unacknowledged Only</option>
+        <option value="ACK">Acknowledged Only</option>
+      </select>
+    </div>
+    <div class="toolbar-group">
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('api.download_alerts_csv') }}">Export Alerts CSV</a>
+      <button type="button" class="btn btn-primary btn-sm" id="acknowledgeAllBtn">Acknowledge All Open</button>
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Severity</th>
+          <th>Alert &amp; Description</th>
+          <th>Source</th>
+          <th>Score</th>
+          <th>Timestamp</th>
+          <th>Status</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody id="alertsTableBody">
+        {% if alerts %}
+          {% for a in alerts %}
+            <tr data-alert-id="{{ a.id }}" data-severity="{{ a.severity }}" data-ack="{{ 'true' if a.acknowledged else 'false' }}">
+              <td><span class="badge badge-{{ a.severity|lower }}">{{ a.severity }}</span></td>
+              <td style="max-width:420px;">
+                <strong>{{ a.title }}</strong>
+                <div style="font-size:12px;color:var(--muted);margin-top:4px;">{{ a.description }}</div>
+              </td>
+              <td><span class="badge badge-info">{{ a.source_type|upper }}</span></td>
+              <td class="mono">{{ a.risk_score }}</td>
+              <td style="white-space:nowrap;">{{ a.created_at_display }}</td>
+              <td data-ack-cell>
+                {% if a.acknowledged %}
+                  <span class="badge badge-low">Acknowledged</span>
+                  <div style="font-size:11px;color:var(--muted);margin-top:3px;">{{ a.acknowledged_at_display }}</div>
+                {% else %}
+                  <span class="badge badge-medium">Unacknowledged</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if not a.acknowledged %}
+                  <button type="button" class="btn btn-success btn-sm" data-ack-btn="{{ a.id }}">Acknowledge</button>
+                {% else %}
+                  <span style="color:var(--muted);font-size:11px;">Reviewed</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+          <tr id="alertsEmptyFilterRow" style="display:none;">
+            <td colspan="7"><div class="empty-state">No alerts match the selected filter.</div></td>
+          </tr>
+        {% else %}
+          <tr>
+            <td colspan="7"><div class="empty-state">No security alerts have been generated yet. Run a scan to check running processes and startup locations.</div></td>
+          </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/alerts.js') }}"></script>
+{% endblock %}

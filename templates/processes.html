@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Process Monitor{% endblock %}
+{% block eyebrow %}LIVE ENDPOINT TELEMETRY / PSUTIL{% endblock %}
+{% block page_heading %}Windows Process Monitor{% endblock %}
+{% block page_subtitle %}Inspect active processes, executable paths, resource usage, and real-time heuristic risk scores.{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="toolbar">
+    <div class="toolbar-group">
+      <input type="text" class="input input-search" id="processSearchInput" placeholder="Search by process name, PID, path, or user...">
+      <label class="toggle-label">
+        <input type="checkbox" id="processSuspiciousOnly">
+        <span>Show Suspicious / Heuristic Clues Only</span>
+      </label>
+    </div>
+    <div class="toolbar-group">
+      <span class="badge badge-info" id="processCountBadge">Loading...</span>
+      <button type="button" class="btn btn-secondary btn-sm" id="refreshProcessesBtn">Refresh Process List</button>
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th class="sortable" data-sort="pid">PID &#8645;</th>
+          <th class="sortable" data-sort="name">Process Name &#8645;</th>
+          <th>Executable Path</th>
+          <th>Username</th>
+          <th class="sortable" data-sort="cpu_percent">CPU &#8645;</th>
+          <th class="sortable" data-sort="memory_mb">Memory &#8645;</th>
+          <th class="sortable" data-sort="risk_score">Risk Level &#8645;</th>
+          <th>Details</th>
+        </tr>
+      </thead>
+      <tbody id="processTableBody">
+        <tr>
+          <td colspan="8"><div class="loading-state"><span class="spinner"></span> Enumerating running processes...</div></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/monitoring.js') }}"></script>
+{% endblock %}
